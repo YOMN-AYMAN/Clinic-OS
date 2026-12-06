@@ -5,7 +5,10 @@ import {
   Body,
   Param,
   Put,
+  Patch,
   Delete,
+  Query,
+  Request,
   UseGuards,
   UseInterceptors,
   UploadedFile,
@@ -25,6 +28,8 @@ import { multerConfig } from '../../middleware/upload.config';
 import type { Express } from 'express';
 import { UserRole } from '../../enums';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
+import type { UserDocument } from '../../models/user.model';
+import type { SearchQueryParams } from '../../utils/api-features';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('patients')
@@ -47,6 +52,7 @@ export class PatientController {
   )
   async create(
     @Body() createPatientDto: CreatePatientDto,
+    @Request() req: { user?: UserDocument },
     @UploadedFiles()
     files?: {
       photo?: Express.Multer.File[];
@@ -54,16 +60,23 @@ export class PatientController {
     },
   ) {
     if (files?.photo?.[0]) {
-      const uploadRes = await this.cloudinaryService.uploadImage(files.photo[0]);
+      const uploadRes = await this.cloudinaryService.uploadImage(
+        files.photo[0],
+      );
       createPatientDto.photo = uploadRes.secure_url;
     }
 
     if (files?.documents?.[0]) {
-      const uploadRes = await this.cloudinaryService.uploadImage(files.documents[0]);
+      const uploadRes = await this.cloudinaryService.uploadImage(
+        files.documents[0],
+      );
       createPatientDto.documents = uploadRes.secure_url;
     }
 
-    const patient = await this.patientService.createPatient(createPatientDto);
+    const patient = await this.patientService.createPatient(
+      createPatientDto,
+      req.user,
+    );
     return {
       message: 'تم تسجيل المريض ورفع المستندات بنجاح',
       patient,
@@ -72,18 +85,33 @@ export class PatientController {
 
   @Get()
   @Roles(UserRole.DOCTOR, UserRole.RECEPTIONIST, UserRole.ASSISTANT)
-  async findAll() {
-    return this.patientService.findAll();
+  async findAll(
+    @Query() query: SearchQueryParams,
+    @Request() req: { user?: UserDocument },
+  ) {
+    return this.patientService.findAll(query, req.user);
+  }
+
+  @Get('by-date')
+  @Roles(UserRole.DOCTOR, UserRole.RECEPTIONIST, UserRole.ASSISTANT)
+  async findByVisitDate(
+    @Query() query: SearchQueryParams,
+    @Request() req: { user?: UserDocument },
+  ) {
+    return this.patientService.findAll(query, req.user);
   }
 
   @Get(':id')
   @Roles(UserRole.DOCTOR, UserRole.RECEPTIONIST, UserRole.ASSISTANT)
-  async findOne(@Param('id') id: string) {
-    return this.patientService.findById(id);
+  async findOne(
+    @Param('id') id: string,
+    @Request() req: { user?: UserDocument },
+  ) {
+    return this.patientService.findById(id, req.user);
   }
 
   @Put(':id')
-  @Roles(UserRole.DOCTOR, UserRole.RECEPTIONIST)
+  @Roles(UserRole.DOCTOR, UserRole.RECEPTIONIST, UserRole.ASSISTANT)
   @UseInterceptors(
     FileFieldsInterceptor(
       [
@@ -97,7 +125,47 @@ export class PatientController {
   async update(
     @Param('id') id: string,
     @Body() updatePatientDto: UpdatePatientDto,
+    @Request() req: { user?: UserDocument },
     @UploadedFiles()
+    files?: {
+      photo?: Express.Multer.File[];
+      avatar?: Express.Multer.File[];
+      documents?: Express.Multer.File[];
+    },
+  ) {
+    return this.handlePatientUpdate(id, updatePatientDto, req.user, files);
+  }
+
+  @Patch(':id')
+  @Roles(UserRole.DOCTOR, UserRole.RECEPTIONIST, UserRole.ASSISTANT)
+  @UseInterceptors(
+    FileFieldsInterceptor(
+      [
+        { name: 'photo', maxCount: 1 },
+        { name: 'avatar', maxCount: 1 },
+        { name: 'documents', maxCount: 1 },
+      ],
+      multerConfig,
+    ),
+  )
+  async patchUpdate(
+    @Param('id') id: string,
+    @Body() updatePatientDto: UpdatePatientDto,
+    @Request() req: { user?: UserDocument },
+    @UploadedFiles()
+    files?: {
+      photo?: Express.Multer.File[];
+      avatar?: Express.Multer.File[];
+      documents?: Express.Multer.File[];
+    },
+  ) {
+    return this.handlePatientUpdate(id, updatePatientDto, req.user, files);
+  }
+
+  private async handlePatientUpdate(
+    id: string,
+    updatePatientDto: UpdatePatientDto,
+    user?: UserDocument,
     files?: {
       photo?: Express.Multer.File[];
       avatar?: Express.Multer.File[];
@@ -119,6 +187,7 @@ export class PatientController {
     const patient = await this.patientService.updatePatient(
       id,
       updatePatientDto,
+      user,
     );
     return {
       message: 'تم تحديث بيانات المريض بنجاح',
@@ -127,17 +196,22 @@ export class PatientController {
   }
 
   @Post(':id/photo')
-  @Roles(UserRole.DOCTOR, UserRole.RECEPTIONIST)
+  @Roles(UserRole.DOCTOR, UserRole.RECEPTIONIST, UserRole.ASSISTANT)
   @UseInterceptors(FileInterceptor('photo', multerConfig))
   async uploadPhoto(
     @Param('id') id: string,
+    @Request() req: { user?: UserDocument },
     @UploadedFile() file?: Express.Multer.File,
   ) {
     if (!file) {
       throw new BadRequestException('يرجى اختيار صورة لرفعها');
     }
     const uploadRes = await this.cloudinaryService.uploadImage(file);
-    const patient = await this.patientService.updatePatientPhoto(id, uploadRes.secure_url);
+    const patient = await this.patientService.updatePatientPhoto(
+      id,
+      uploadRes.secure_url,
+      req.user,
+    );
     return {
       message: 'تم رفع صورة المريض بنجاح',
       patient,
@@ -145,10 +219,11 @@ export class PatientController {
   }
 
   @Post(':id/documents')
-  @Roles(UserRole.DOCTOR, UserRole.RECEPTIONIST)
+  @Roles(UserRole.DOCTOR, UserRole.RECEPTIONIST, UserRole.ASSISTANT)
   @UseInterceptors(FileInterceptor('documents', multerConfig))
   async uploadDocument(
     @Param('id') id: string,
+    @Request() req: { user?: UserDocument },
     @UploadedFile() file?: Express.Multer.File,
   ) {
     if (!file) {
@@ -158,6 +233,7 @@ export class PatientController {
     const patient = await this.patientService.updatePatientDocument(
       id,
       uploadRes.secure_url,
+      req.user,
     );
     return {
       message: 'تم رفع مستند المريض بنجاح',
@@ -167,7 +243,10 @@ export class PatientController {
 
   @Delete(':id')
   @Roles(UserRole.DOCTOR)
-  async remove(@Param('id') id: string) {
-    return this.patientService.removePatient(id);
+  async remove(
+    @Param('id') id: string,
+    @Request() req: { user?: UserDocument },
+  ) {
+    return this.patientService.removePatient(id, req.user);
   }
 }

@@ -2,6 +2,7 @@ import {
   Injectable,
   ConflictException,
   NotFoundException,
+  BadRequestException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -9,6 +10,10 @@ import {
   Prescription,
   PrescriptionDocument,
 } from '../../models/prescription.model';
+import { Medication, MedicationDocument } from '../../models/medication.model';
+import { UserDocument } from '../../models/user.model';
+import { ClinicSettingsService } from '../settings/settings.service';
+import { resolveCountryCode } from '../../utils/country-config';
 import {
   CreatePrescriptionDto,
   UpdatePrescriptionDto,
@@ -19,9 +24,62 @@ export class PrescriptionService {
   constructor(
     @InjectModel(Prescription.name)
     private prescriptionModel: Model<PrescriptionDocument>,
+    @InjectModel(Medication.name)
+    private medicationModel: Model<MedicationDocument>,
+    private clinicSettingsService: ClinicSettingsService,
   ) {}
 
-  async create(createDto: CreatePrescriptionDto): Promise<Prescription> {
+  private async resolveItems(
+    items: CreatePrescriptionDto['items'],
+    user?: UserDocument,
+  ) {
+    let marketCountry = resolveCountryCode(user?.country);
+    if (user?.clinicId) {
+      const clinic = await this.clinicSettingsService.findById(
+        user.clinicId.toString(),
+      );
+      if (clinic?.country) {
+        marketCountry = resolveCountryCode(clinic.country);
+      }
+    }
+
+    return Promise.all(
+      items.map(async (item) => {
+        if (item.medicationId) {
+          const med = await this.medicationModel
+            .findById(item.medicationId)
+            .exec();
+          if (!med) {
+            throw new NotFoundException(
+              `الدواء غير موجود (${item.medicationId})`,
+            );
+          }
+          const localizedName =
+            item.medicineName?.trim() ||
+            med.localNames?.[marketCountry] ||
+            med.name;
+          return {
+            ...item,
+            medicationId: new Types.ObjectId(item.medicationId),
+            medicineName: localizedName,
+          };
+        }
+
+        if (!item.medicineName?.trim()) {
+          throw new BadRequestException('اسم الدواء مطلوب');
+        }
+        return {
+          ...item,
+          medicineName: item.medicineName.trim(),
+        };
+      }),
+    );
+  }
+
+  async create(
+    createDto: CreatePrescriptionDto,
+    user?: UserDocument,
+  ): Promise<Prescription> {
     const existingPrescription = await this.prescriptionModel.findOne({
       visitId: new Types.ObjectId(createDto.visitId),
     });
@@ -30,8 +88,11 @@ export class PrescriptionService {
       throw new ConflictException('توجد روشطة طبية مسجلة مسبقاً لهذا الكشف');
     }
 
+    const resolvedItems = await this.resolveItems(createDto.items, user);
+
     const newPrescription = new this.prescriptionModel({
       ...createDto,
+      items: resolvedItems,
       visitId: new Types.ObjectId(createDto.visitId),
     });
 
@@ -73,9 +134,15 @@ export class PrescriptionService {
   async update(
     id: string,
     updateDto: UpdatePrescriptionDto,
+    user?: UserDocument,
   ): Promise<Prescription> {
+    const payload: Record<string, unknown> = { ...updateDto };
+    if (updateDto.items) {
+      payload.items = await this.resolveItems(updateDto.items, user);
+    }
+
     const updated = await this.prescriptionModel
-      .findByIdAndUpdate(id, updateDto, { new: true })
+      .findByIdAndUpdate(id, payload, { new: true })
       .exec();
 
     if (!updated) {

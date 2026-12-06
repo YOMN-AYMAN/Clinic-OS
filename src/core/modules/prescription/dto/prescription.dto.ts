@@ -6,14 +6,20 @@ import {
   IsArray,
   ValidateNested,
   ArrayMinSize,
+  ValidateIf,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { PartialType } from '@nestjs/mapped-types';
 
 class PrescriptionItemDto {
+  @IsOptional()
+  @IsMongoId({ message: 'معرف الدواء غير صالح' })
+  medicationId?: string;
+
+  @ValidateIf((item: PrescriptionItemDto) => !item.medicationId)
   @IsNotEmpty({ message: 'اسم الدواء مطلوب' })
   @IsString({ message: 'اسم الدواء يجب أن يكون نصاً' })
-  medicineName: string;
+  medicineName?: string;
 
   @IsNotEmpty({ message: 'الجرعة مطلوبة' })
   @IsString({ message: 'الجرعة يجب أن تكون نصاً' })

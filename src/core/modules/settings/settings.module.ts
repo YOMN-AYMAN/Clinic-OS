@@ -15,6 +15,6 @@ import {
   ],
   controllers: [ClinicSettingsController],
   providers: [ClinicSettingsService],
-  exports: [ClinicSettingsService],
+  exports: [ClinicSettingsService, MongooseModule],
 })
 export class SettingsModule {}

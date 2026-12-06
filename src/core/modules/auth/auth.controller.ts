@@ -3,6 +3,8 @@ import {
   Post,
   Body,
   Get,
+  Patch,
+  Param,
   UseGuards,
   Request,
   UseInterceptors,
@@ -15,6 +17,7 @@ import { SigninDto } from './dto/signin.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { UpdateUserRoleDto } from './dto/update-role.dto';
 import { JwtAuthGuard } from '../../guards/jwt-auth.guard';
 import { RolesGuard } from '../../guards/roles.guard';
 import { Roles } from '../../decorators/roles.decorator';
@@ -29,6 +32,11 @@ export class AuthController {
     private readonly authService: AuthService,
     private readonly cloudinaryService: CloudinaryService,
   ) {}
+
+  @Get('countries')
+  getSupportedCountries() {
+    return this.authService.getSupportedCountries();
+  }
 
   @Post('signup')
   @UseInterceptors(
@@ -82,10 +90,37 @@ export class AuthController {
     return req.user;
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Patch('role')
+  async switchOwnRole(
+    @Request() req: { user: UserDocument },
+    @Body() dto: UpdateUserRoleDto,
+  ) {
+    return this.authService.switchOwnRole(req.user._id.toString(), dto);
+  }
+
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.DOCTOR, UserRole.RECEPTIONIST)
+  @Roles(UserRole.DOCTOR)
+  @Patch('users/:id/role')
+  async updateUserRole(
+    @Request() req: { user: UserDocument },
+    @Param('id') id: string,
+    @Body() dto: UpdateUserRoleDto,
+  ) {
+    return this.authService.updateUserRole(req.user, id, dto);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.DOCTOR)
+  @Get('users')
+  async getClinicUsers(@Request() req: { user: UserDocument }) {
+    return this.authService.getClinicUsers(req.user);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.DOCTOR, UserRole.RECEPTIONIST, UserRole.ASSISTANT)
   @Get('doctors-list')
-  async getDoctorsList() {
-    return this.authService.getAllDoctors();
+  async getDoctorsList(@Request() req: { user: UserDocument }) {
+    return this.authService.getAllDoctors(req.user);
   }
 }

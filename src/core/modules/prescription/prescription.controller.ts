@@ -6,6 +6,7 @@ import {
   Param,
   Put,
   Delete,
+  Request,
   UseGuards,
 } from '@nestjs/common';
 import { PrescriptionService } from './prescription.service';
@@ -17,6 +18,7 @@ import { JwtAuthGuard } from '../../guards/jwt-auth.guard';
 import { RolesGuard } from '../../guards/roles.guard';
 import { Roles } from '../../decorators/roles.decorator';
 import { UserRole } from '../../enums';
+import type { UserDocument } from '../../models/user.model';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('prescriptions')
@@ -25,8 +27,14 @@ export class PrescriptionController {
 
   @Post()
   @Roles(UserRole.DOCTOR)
-  async create(@Body() createDto: CreatePrescriptionDto) {
-    const prescription = await this.prescriptionService.create(createDto);
+  async create(
+    @Body() createDto: CreatePrescriptionDto,
+    @Request() req: { user?: UserDocument },
+  ) {
+    const prescription = await this.prescriptionService.create(
+      createDto,
+      req.user,
+    );
     return {
       message: 'تم إصدار الروشتة الطبية بنجاح',
       prescription,
@@ -50,8 +58,13 @@ export class PrescriptionController {
   async update(
     @Param('id') id: string,
     @Body() updateDto: UpdatePrescriptionDto,
+    @Request() req: { user?: UserDocument },
   ) {
-    const prescription = await this.prescriptionService.update(id, updateDto);
+    const prescription = await this.prescriptionService.update(
+      id,
+      updateDto,
+      req.user,
+    );
     return {
       message: 'تم تحديث الروشتة الطبية بنجاح',
       prescription,

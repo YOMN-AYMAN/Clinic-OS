@@ -5,9 +5,10 @@ import {
   MinLength,
   IsEnum,
   IsOptional,
+  IsMongoId,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
-import { UserRole } from '../../../enums';
+import { AppLanguage, UserRole } from '../../../enums';
 
 export class SignupDto {
   @IsNotEmpty({ message: 'الاسم مطلوب' })
@@ -47,4 +48,32 @@ export class SignupDto {
   @IsOptional()
   @IsString({ message: 'مسار أو اسم الصورة الرمزية يجب أن يكون نصاً' })
   avatar?: string;
+
+  @IsOptional()
+  @IsMongoId({ message: 'معرف العيادة غير صالح' })
+  clinicId?: string;
+
+  @IsOptional()
+  @IsString({ message: 'اسم العيادة يجب أن يكون نصاً' })
+  clinicName?: string;
+
+  @IsOptional()
+  @IsString({ message: 'الدولة يجب أن تكون نصاً' })
+  country?: string;
+
+  @IsOptional()
+  @IsEnum(AppLanguage, { message: 'اللغة المدعومة هي: fr, ar, en' })
+  language?: AppLanguage;
+
+  @IsOptional()
+  @IsString({ message: 'العملة يجب أن تكون نصاً' })
+  currency?: string;
+
+  @IsOptional()
+  @IsString({ message: 'كود الهاتف يجب أن يكون نصاً' })
+  phoneCode?: string;
+
+  @IsOptional()
+  @IsString({ message: 'رقم الهاتف يجب أن يكون نصاً' })
+  phone?: string;
 }

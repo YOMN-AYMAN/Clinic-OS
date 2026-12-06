@@ -6,12 +6,16 @@ import {
   Prescription,
   PrescriptionSchema,
 } from '../../models/prescription.model';
+import { MedicationModule } from '../medication/medication.module';
+import { SettingsModule } from '../settings/settings.module';
 
 @Module({
   imports: [
     MongooseModule.forFeature([
       { name: Prescription.name, schema: PrescriptionSchema },
     ]),
+    MedicationModule,
+    SettingsModule,
   ],
   controllers: [PrescriptionController],
   providers: [PrescriptionService],

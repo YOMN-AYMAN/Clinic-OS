@@ -7,6 +7,7 @@ import {
 } from '../../models/notification.model';
 import { ClinicSettingsService } from '../settings/settings.service';
 import { ServiceType } from '../../enums';
+import { normalizePhoneNumber } from '../../utils/country-config';
 import axios from 'axios';
 
 @Injectable()
@@ -34,7 +35,7 @@ export class NotificationService {
     const clinicName = settings.clinicName || 'عيادتنا';
 
     let message = '';
-    switch (serviceType) {
+    switch (serviceType as ServiceType) {
       case ServiceType.NEW_EXAM:
         message = `مرحباً ${patientName}، تم حجز موعد لكشف جديد في يوم ${date} في تمام الساعة ${time}. يرجى التواجد في مقر العيادة قبل الموعد المحدد بربع ساعة. نتمنى لك الشفاء العاجل. شكراً لاختيارك ${clinicName}.`;
         break;
@@ -61,7 +62,11 @@ export class NotificationService {
     await newNotification.save();
 
     try {
-      const chatId = `${patientPhone.replace('+', '')}@c.us`;
+      const normalizedPhone = normalizePhoneNumber(
+        patientPhone,
+        settings.phoneCode || '+212',
+      );
+      const chatId = `${normalizedPhone.replace('+', '')}@c.us`;
       const url = `https://api.green-api.com/waInstance${this.idInstance}/sendMessage/${this.apiTokenInstance}`;
 
       const response = await axios.post(url, {

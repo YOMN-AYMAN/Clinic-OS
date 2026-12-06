@@ -43,3 +43,26 @@ export enum UserRole {
   RECEPTIONIST = 'موظف استقبال',
   ASSISTANT = 'مساعد',
 }
+
+export enum AppLanguage {
+  FR = 'fr',
+  AR = 'ar',
+  EN = 'en',
+}
+
+export enum CountryCode {
+  MA = 'MA',
+  EG = 'EG',
+  SA = 'SA',
+  AE = 'AE',
+  TN = 'TN',
+  DZ = 'DZ',
+  FR = 'FR',
+}
+
+export enum SubscriptionPlan {
+  FREE = 'free',
+  BASIC = 'basic',
+  PRO = 'pro',
+  ENTERPRISE = 'enterprise',
+}

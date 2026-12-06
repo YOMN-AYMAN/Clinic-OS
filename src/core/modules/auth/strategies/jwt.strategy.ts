@@ -15,7 +15,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  async validate(payload: { sub: string; email: string; role: string }) {
+  async validate(payload: {
+    sub: string;
+    email: string;
+    role: string;
+    clinicId?: string;
+  }) {
     const user = await this.userModel
       .findById(payload.sub)
       .select('-passwordHash');

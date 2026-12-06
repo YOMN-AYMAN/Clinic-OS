@@ -11,6 +11,7 @@ export class Prescription {
   @Prop({
     type: [
       {
+        medicationId: { type: Types.ObjectId, ref: 'Medication' },
         medicineName: { type: String, required: true, trim: true },
         dose: { type: String, required: true, trim: true },
         frequency: { type: String, required: true, trim: true },
@@ -21,6 +22,7 @@ export class Prescription {
     required: true,
   })
   items: {
+    medicationId?: Types.ObjectId;
     medicineName: string;
     dose: string;
     frequency: string;

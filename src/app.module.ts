@@ -15,6 +15,7 @@ import { ServiceModule } from './core/modules/service/service.module';
 import { NotificationModule } from './core/modules/notification/notification.module';
 import { SettingsModule } from './core/modules/settings/settings.module';
 import { CloudinaryModule } from './core/modules/cloudinary/cloudinary.module';
+import { MedicationModule } from './core/modules/medication/medication.module';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { CloudinaryModule } from './core/modules/cloudinary/cloudinary.module';
     AppointmentModule,
     VisitModule,
     PrescriptionModule,
+    MedicationModule,
     InvoiceModule,
     ExpenseModule,
     ReportsModule,

@@ -8,6 +8,7 @@ import { AuthController } from './auth.controller';
 import { MailService } from '../../utils/mail.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { CloudinaryModule } from '../cloudinary/cloudinary.module';
+import { SettingsModule } from '../settings/settings.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { CloudinaryModule } from '../cloudinary/cloudinary.module';
       signOptions: { expiresIn: '1d' },
     }),
     CloudinaryModule,
+    SettingsModule,
   ],
   controllers: [AuthController],
   providers: [AuthService, MailService, JwtStrategy],

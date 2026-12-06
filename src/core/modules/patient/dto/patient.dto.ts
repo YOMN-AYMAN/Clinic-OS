@@ -4,6 +4,7 @@ import {
   IsNumber,
   IsEnum,
   IsOptional,
+  IsMongoId,
   Min,
   Max,
 } from 'class-validator';
@@ -49,6 +50,10 @@ export class CreatePatientDto {
   @IsOptional()
   @IsString({ message: 'مسار أو اسم المستند يجب أن يكون نصاً' })
   documents?: string;
+
+  @IsOptional()
+  @IsMongoId({ message: 'معرف العيادة غير صالح' })
+  clinicId?: string;
 }
 
 export class UpdatePatientDto {
