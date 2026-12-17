@@ -1,4 +1,7 @@
-import { ApiFeatures } from './api-features';
+import 'reflect-metadata';
+import { BadRequestException, ValidationPipe } from '@nestjs/common';
+import { ApiFeatures, clampPositiveInt } from './api-features';
+import { PaginationQueryDto } from './pagination-query.dto';
 import type { Query } from 'mongoose';
 
 function createMockQuery() {
@@ -9,7 +12,15 @@ function createMockQuery() {
     skip: [],
     limit: [],
   };
-  const query: Record<string, jest.Mock> = {};
+  const countExec = jest.fn().mockResolvedValue(42);
+  const modelCountDocuments = jest.fn().mockReturnValue({ exec: countExec });
+
+  const query: Record<string, unknown> = {
+    getFilter: jest.fn(() => ({ clinicId: 'clinic-1' })),
+    model: {
+      countDocuments: modelCountDocuments,
+    },
+  };
   query.find = jest.fn((arg: unknown) => {
     calls.find.push(arg);
     return query;
@@ -30,10 +41,15 @@ function createMockQuery() {
     calls.limit.push(arg);
     return query;
   });
-  return { query: query as unknown as Query<unknown[], unknown>, calls };
+
+  return {
+    query: query as unknown as Query<unknown[], unknown>,
+    calls,
+    modelCountDocuments,
+  };
 }
 
-describe('ApiFeatures', () => {
+describe('ApiFeatures & PaginationQueryDto', () => {
   it('excludes pagination/date/clinicId params and safely transforms comparison operators', () => {
     const { query, calls } = createMockQuery();
     const features = new ApiFeatures(query, {
@@ -71,15 +87,73 @@ describe('ApiFeatures', () => {
     expect(features.limitNumber).toBe(15);
   });
 
-  it('defaults page to 1 and limit to 10 when invalid values are provided', () => {
-    const { query, calls } = createMockQuery();
-    const features = new ApiFeatures(query, { page: '-3', limit: 'abc' });
+  it('always clamps page and limit to positive integers >= 1 even for 0, negative, or NaN inputs', () => {
+    expect(clampPositiveInt(0, 10, 100)).toBe(10);
+    expect(clampPositiveInt(-5, 0, 100)).toBe(1);
+    expect(clampPositiveInt(500, 10, 100)).toBe(100);
 
-    features.pagination();
+    const { query, calls } = createMockQuery();
+    const features = new ApiFeatures(query, { page: '-3', limit: '0' });
+    features.pagination(0, 100);
 
     expect(features.pageNumber).toBe(1);
-    expect(features.limitNumber).toBe(10);
+    expect(features.limitNumber).toBe(1);
     expect(calls.skip[0]).toBe(0);
-    expect(calls.limit[0]).toBe(10);
+    expect(calls.limit[0]).toBe(1);
+  });
+
+  it('counts documents using filter only without invoking limit(0) or skip(0)', async () => {
+    const { query, calls, modelCountDocuments } = createMockQuery();
+    const features = new ApiFeatures(query, {});
+
+    const total = await features.countDocuments();
+
+    expect(total).toBe(42);
+    expect(modelCountDocuments).toHaveBeenCalledWith({ clinicId: 'clinic-1' });
+    expect(calls.limit).toHaveLength(0);
+    expect(calls.skip).toHaveLength(0);
+  });
+
+  it('rejects non-positive or non-integer page/limit in PaginationQueryDto via ValidationPipe', async () => {
+    const pipe = new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    });
+
+    await expect(
+      pipe.transform(
+        { limit: '0' },
+        { type: 'query', metatype: PaginationQueryDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      pipe.transform(
+        { limit: '-5' },
+        { type: 'query', metatype: PaginationQueryDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      pipe.transform(
+        { page: '0' },
+        { type: 'query', metatype: PaginationQueryDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      pipe.transform(
+        { limit: 'abc' },
+        { type: 'query', metatype: PaginationQueryDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    const valid = (await pipe.transform(
+      { page: '2', limit: '25' },
+      { type: 'query', metatype: PaginationQueryDto },
+    )) as PaginationQueryDto;
+    expect(valid.page).toBe(2);
+    expect(valid.limit).toBe(25);
   });
 });

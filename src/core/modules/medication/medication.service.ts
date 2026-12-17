@@ -154,11 +154,7 @@ export class MedicationService {
       .filter()
       .search(['name', 'genericName', 'description', 'country']);
 
-    const total = await features.mongooseQuery
-      .clone()
-      .skip(0)
-      .limit(0)
-      .countDocuments();
+    const total = await features.countDocuments();
 
     features.sort('name').fields().pagination();
     const medications = await features.mongooseQuery.exec();

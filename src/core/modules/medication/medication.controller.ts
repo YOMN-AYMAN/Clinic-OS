@@ -14,6 +14,7 @@ import {
 import { MedicationService } from './medication.service';
 import {
   CreateMedicationDto,
+  MedicationQueryDto,
   UpdateMedicationDto,
   UpdateMedicationLocalNameDto,
 } from './dto/medication.dto';
@@ -45,10 +46,13 @@ export class MedicationController {
   @Get()
   @Roles(UserRole.DOCTOR, UserRole.RECEPTIONIST, UserRole.ASSISTANT)
   async findAll(
-    @Query() query: SearchQueryParams,
+    @Query() query: MedicationQueryDto,
     @Request() req: { user?: UserDocument },
   ) {
-    return this.medicationService.findAll(query, req.user);
+    return this.medicationService.findAll(
+      query as unknown as SearchQueryParams,
+      req.user,
+    );
   }
 
   @Get(':id')

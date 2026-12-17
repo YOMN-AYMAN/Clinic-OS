@@ -21,6 +21,20 @@ function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+export function clampPositiveInt(
+  value: unknown,
+  fallback: number,
+  max?: number,
+): number {
+  const safeFallback = Math.max(1, Math.floor(fallback));
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 1) {
+    return max !== undefined ? Math.min(safeFallback, max) : safeFallback;
+  }
+  const integer = Math.max(1, Math.floor(parsed));
+  return max !== undefined ? Math.min(integer, max) : integer;
+}
+
 export class ApiFeatures<T> {
   public mongooseQuery: Query<T[], T>;
   public searchQuery: SearchQueryParams;
@@ -36,18 +50,13 @@ export class ApiFeatures<T> {
   }
 
   pagination(defaultLimit = 10, maxLimit = 100): this {
-    const rawPage = Number(this.searchQuery.page);
-    let pageNumber =
-      Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1;
-    if (pageNumber < 1) {
-      pageNumber = 1;
-    }
-
-    const rawLimit = Number(this.searchQuery.limit);
-    const limit =
-      Number.isFinite(rawLimit) && rawLimit > 0
-        ? Math.min(Math.floor(rawLimit), maxLimit)
-        : defaultLimit;
+    const safeMax = Math.max(1, Math.floor(maxLimit));
+    const pageNumber = clampPositiveInt(this.searchQuery.page, 1);
+    const limit = clampPositiveInt(
+      this.searchQuery.limit,
+      defaultLimit,
+      safeMax,
+    );
 
     const skip = (pageNumber - 1) * limit;
     this.pageNumber = pageNumber;
@@ -56,8 +65,15 @@ export class ApiFeatures<T> {
     return this;
   }
 
+  async countDocuments(): Promise<number> {
+    const filter = this.mongooseQuery.getFilter();
+    return this.mongooseQuery.model.countDocuments(filter).exec();
+  }
+
   filter(extraExcludedFields: string[] = []): this {
-    const filterObj = structuredClone(this.searchQuery);
+    const filterObj: Record<string, unknown> = {
+      ...(this.searchQuery as Record<string, unknown>),
+    };
     const excluded = new Set([
       ...DEFAULT_EXCLUDED_FIELDS,
       ...extraExcludedFields,

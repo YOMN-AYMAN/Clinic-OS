@@ -20,7 +20,11 @@ import {
   FileFieldsInterceptor,
 } from '@nestjs/platform-express';
 import { PatientService } from './patient.service';
-import { CreatePatientDto, UpdatePatientDto } from './dto/patient.dto';
+import {
+  CreatePatientDto,
+  PatientQueryDto,
+  UpdatePatientDto,
+} from './dto/patient.dto';
 import { JwtAuthGuard } from '../../guards/jwt-auth.guard';
 import { RolesGuard } from '../../guards/roles.guard';
 import { Roles } from '../../decorators/roles.decorator';
@@ -86,19 +90,25 @@ export class PatientController {
   @Get()
   @Roles(UserRole.DOCTOR, UserRole.RECEPTIONIST, UserRole.ASSISTANT)
   async findAll(
-    @Query() query: SearchQueryParams,
+    @Query() query: PatientQueryDto,
     @Request() req: { user?: UserDocument },
   ) {
-    return this.patientService.findAll(query, req.user);
+    return this.patientService.findAll(
+      query as unknown as SearchQueryParams,
+      req.user,
+    );
   }
 
   @Get('by-date')
   @Roles(UserRole.DOCTOR, UserRole.RECEPTIONIST, UserRole.ASSISTANT)
   async findByVisitDate(
-    @Query() query: SearchQueryParams,
+    @Query() query: PatientQueryDto,
     @Request() req: { user?: UserDocument },
   ) {
-    return this.patientService.findAll(query, req.user);
+    return this.patientService.findAll(
+      query as unknown as SearchQueryParams,
+      req.user,
+    );
   }
 
   @Get(':id')

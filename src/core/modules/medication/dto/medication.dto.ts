@@ -6,6 +6,7 @@ import {
   IsString,
 } from 'class-validator';
 import { PartialType } from '@nestjs/mapped-types';
+import { PaginationQueryDto } from '../../../utils/pagination-query.dto';
 
 export class CreateMedicationDto {
   @IsNotEmpty({ message: 'اسم الدواء مطلوب' })
@@ -61,4 +62,25 @@ export class UpdateMedicationLocalNameDto {
   @IsNotEmpty({ message: 'الاسم المحلي للدواء مطلوب' })
   @IsString({ message: 'الاسم المحلي للدواء يجب أن يكون نصاً' })
   localName: string;
+}
+
+export class MedicationQueryDto extends PaginationQueryDto {
+  @IsOptional()
+  @IsString()
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  genericName?: string;
+
+  @IsOptional()
+  @IsString()
+  country?: string;
+
+  @IsOptional()
+  @IsString()
+  dosageForm?: string;
+
+  @IsOptional()
+  isActive?: unknown;
 }

@@ -194,11 +194,7 @@ export class PatientService {
       .filter()
       .search(['name', 'phone', 'address']);
 
-    const total = await features.mongooseQuery
-      .clone()
-      .skip(0)
-      .limit(0)
-      .countDocuments();
+    const total = await features.countDocuments();
 
     features.sort('-createdAt').fields().pagination();
     const patients = await features.mongooseQuery.exec();

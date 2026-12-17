@@ -10,6 +10,8 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { Gender } from '../../../enums';
+import { PaginationQueryDto } from '../../../utils/pagination-query.dto';
+import { IsInt } from 'class-validator';
 
 export class CreatePatientDto {
   @IsNotEmpty({ message: 'اسم المريض مطلوب' })
@@ -95,4 +97,54 @@ export class UpdatePatientDto {
   @IsOptional()
   @IsString({ message: 'مسار أو اسم المستند يجب أن يكون نصاً' })
   documents?: string;
+}
+
+export class PatientQueryDto extends PaginationQueryDto {
+  @IsOptional()
+  @IsString({ message: 'التاريخ (date) يجب أن يكون نصاً بصيغة YYYY-MM-DD' })
+  date?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'اليوم (day) يجب أن يكون رقماً صحيحاً' })
+  @Min(1, { message: 'اليوم (day) يجب أن يكون بين 1 و 31' })
+  @Max(31, { message: 'اليوم (day) يجب أن يكون بين 1 و 31' })
+  day?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'الشهر (month) يجب أن يكون رقماً صحيحاً' })
+  @Min(1, { message: 'الشهر (month) يجب أن يكون بين 1 و 12' })
+  @Max(12, { message: 'الشهر (month) يجب أن يكون بين 1 و 12' })
+  month?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'السنة (year) يجب أن تكون رقماً صحيحاً' })
+  @Min(1900, { message: 'السنة (year) غير صالحة' })
+  year?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'فرق التوقيت (tzOffset) يجب أن يكون رقماً' })
+  tzOffset?: number;
+
+  @IsOptional()
+  @IsString()
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @IsOptional()
+  @IsString()
+  gender?: string;
+
+  @IsOptional()
+  @IsString()
+  address?: string;
+
+  @IsOptional()
+  age?: unknown;
 }
